@@ -18,7 +18,76 @@ I explored how Angry IP Scanner can independently identify responsive network ho
 
 I obtained Angry IP Scanner from its official publisher and installed it for my Windows user account. I also explored the standalone executable option. A standalone application can be useful for temporary troubleshooting and portable IT toolkits because it does not require a conventional installation. It may still require a compatible runtime and appropriate permissions. The installer, not the standalone executable, was used in this lab.
 
-## 1. Investigating the initial discovery result
+## Network architecture — physical vs. virtual
+
+The Windows computer connects to three distinct logical networks. The physical Wi-Fi segment and VirtualBox host-only segment are separate discovery environments; the Kali WSL interface belongs to a third virtual network and is not counted as a VirtualBox guest.
+
+```mermaid
+flowchart TB
+    HOST["Windows 11 physical host<br/>Angry IP Scanner"]
+    subgraph PHYS["Physical Wi-Fi network · 3 responses"]
+        direction TB
+        WIFI["Wi-Fi interface"]
+        ROUTER["TP-Link gateway"]
+        OTHER["Additional TP-Link device<br/>Role unverified"]
+        WIFI --- ROUTER
+        ROUTER --- OTHER
+    end
+    subgraph VIRT["VirtualBox host-only network · 6 responses"]
+        direction TB
+        ADAPTER["Host-only interface"]
+        LAB["Private virtual network"]
+        KALI["Kali Linux"]
+        UBUNTU["Ubuntu"]
+        WIN["Windows 10"]
+        ANDROID["Android 9<br/>Likely match; unverified"]
+        EXTRA["Additional virtual component<br/>Identity unverified"]
+        ADAPTER --- LAB
+        LAB --- KALI
+        LAB --- UBUNTU
+        LAB --- WIN
+        LAB -.- ANDROID
+        LAB -.- EXTRA
+    end
+    subgraph WSL["Separate WSL virtual network"]
+        WSLIF["WSL virtual interface"] --- WSLK["Kali Linux WSL"]
+    end
+    HOST --- WIFI
+    HOST --- ADAPTER
+    HOST --- WSLIF
+    NAT["Existing VirtualBox NAT / NAT Network connections<br/>Separate from host-only"]
+    NAT -.- KALI
+    NAT -.- UBUNTU
+    NAT -.- WIN
+    classDef physical fill:#eaf3ff,stroke:#3875b7,color:#163b66
+    classDef virtual fill:#e9f8f3,stroke:#23866e,color:#164e43
+    classDef separate fill:#f4eefc,stroke:#8a68bd,color:#422969
+    classDef tentative fill:#fff5db,stroke:#b58a35,color:#624814
+    class WIFI,ROUTER,OTHER physical
+    class ADAPTER,LAB,KALI,UBUNTU,WIN virtual
+    class WSLIF,WSLK,NAT separate
+    class ANDROID,EXTRA tentative
+```
+
+*Conceptual architecture based on observed configurations, not a verified routing map. Dotted connections denote tentative device association or existing NAT connectivity paths that were not independently tested. The Windows host is represented in both the physical and virtual observations through distinct adapters.*
+
+| Environment | Purpose | Responding addresses |
+| --- | --- | ---: |
+| Physical Wi-Fi | Observe devices on the authorized home network | 3 |
+| VirtualBox host-only | Controlled multi-OS lab discovery and troubleshooting | 6 (final) |
+| WSL | Separate interface comparison only | Not counted |
+
+## Part A — Physical network discovery
+
+After identifying my physical Wi-Fi network, I observed three responding hosts across the subnet without supplying a list of individual devices. The results included my Windows computer and two devices with TP-Link vendor information; one was the default gateway, while the exact role of the other was not independently confirmed.
+
+![Physical Wi-Fi discovery — three responses, identifiers redacted](01-physical-network-discovery.webp)
+
+A responsive host count is not the same as a complete count of connected devices. Sleeping systems, guest isolation, firewall behavior and network boundaries can affect visibility.
+
+## Part B — Virtual network discovery and troubleshooting
+
+### Initial virtual discovery and adapter comparison
 
 The first discovery run returned only one responding host. I expected several devices on my home network, so I examined network adapter information from Windows and Kali WSL rather than treating one response as a complete device inventory.
 
@@ -30,15 +99,7 @@ The first discovery run returned only one responding host. I expected several de
 
 The initial discovery occurred on the VirtualBox network, not the physical Wi-Fi network. This demonstrated the importance of differentiating the network interface and scope from the physical computer itself.
 
-## 2. Physical network discovery
-
-After identifying my physical Wi-Fi network, I observed three responding hosts across the subnet without supplying a list of individual devices. The results included my Windows computer and two devices with TP-Link vendor information; one was the default gateway, while the exact role of the other was not independently confirmed.
-
-![Physical Wi-Fi discovery — three responses, identifiers redacted](01-physical-network-discovery.webp)
-
-A responsive host count is not the same as a complete count of connected devices. Sleeping systems, guest isolation, firewall behavior and network boundaries can affect visibility.
-
-## 3. Virtual network design
+### Virtual network design
 
 To compare virtual and physical environments, I retained the existing NAT or NAT Network adapter and added a separate host-only adapter where appropriate. The host-only network provides a private communication path between the physical host and connected guests; the existing NAT path remains separate. This is not a guarantee of internet connectivity or absolute isolation, and I did not test forwarding behavior.
 
@@ -48,7 +109,7 @@ The Kali Linux VM showed two active Ethernet interfaces with assigned addresses:
 
 ![Kali Linux network interface validation](03-kali-network-validation.webp)
 
-## 4. Root cause analysis — Ubuntu
+### Root cause analysis — Ubuntu
 
 Ubuntu was powered on but was initially visible only on its NAT interface. Its network output showed no second host-only interface.
 
@@ -60,7 +121,7 @@ After correcting the configuration, the Ubuntu guest showed a second active Ethe
 
 This demonstrates the difference between system availability and network visibility and the value of before-and-after evidence.
 
-## 5. Multi-platform lab and validation
+### Multi-platform lab and validation
 
 I ran Kali Linux, Ubuntu, Windows 10 and Android 9 in VirtualBox for the multi-platform comparison.
 
@@ -74,7 +135,7 @@ Android 9 displayed a connected VirtWifi interface. Its specific host-only IP wa
 
 ![Android virtual network status](09-android-network-status.webp)
 
-## 6. Final virtual network discovery
+### Final virtual network discovery
 
 The final observation showed six responding addresses in the virtual lab, compared with one in the initial observation.
 
@@ -83,12 +144,11 @@ The final observation showed six responding addresses in the virtual lab, compar
 | Observation | Responding addresses |
 | --- | ---: |
 | Initial virtual network discovery | 1 |
-| Physical Wi-Fi discovery | 3 |
 | Virtual network after Kali configuration | 3 |
 | Virtual network after Ubuntu configuration | 4 |
 | Final virtual network observation | 6 |
 
-The physical and virtual observations represent different networks, not a combined unique-device count.
+These figures represent successive virtual-network observations, not cumulative unique-device counts. The physical Wi-Fi result is documented separately in Part A.
 
 | Lab asset | Identification status |
 | --- | --- |
