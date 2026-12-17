@@ -1,88 +1,122 @@
 # Angry IP Scanner — Network Discovery and Asset Inventory
 
-## Project Overview
+**Hands-on cybersecurity and IT administration lab | December 17, 2026**
 
-This cybersecurity and IT administration lab explores how Angry IP Scanner can help identify responsive network hosts and support network asset inventory and troubleshooting in an authorized lab environment.
+## Project overview
 
-The central question is: **What devices are on my network, and how many IP addresses are currently in use?**
+I explored how Angry IP Scanner can independently identify responsive network hosts without prior knowledge of each device's address. I compared discovery results on my authorized home Wi-Fi network and my own isolated VirtualBox lab, investigated missing hosts, and validated virtual network configurations across multiple operating systems.
 
-## Lab Objectives
+## Lab environment and scope
 
-- Understand the purpose of host discovery.
-- Identify and document responsive hosts within an authorized network.
-- Interpret available IP address and hostname information.
-- Understand the difference between available IP addresses and responsive devices.
-- Explore the benefits of portable, standalone software in IT administration.
+- Windows 11 Pro physical host
+- Angry IP Scanner 3.12.2 (Windows installer)
+- Oracle VirtualBox guests: Kali Linux, Ubuntu, Windows 10 and Android 9
+- Kali Linux in Windows Subsystem for Linux (WSL) for comparison
+- Authorized personal networks and virtual machines only
 
-## Why Use a Standalone Executable?
+## Software setup and portability
 
-A standalone executable allows a compatible application to be used without a conventional installation. This can be useful in temporary lab environments and for IT professionals who need portable troubleshooting utilities.
+I obtained Angry IP Scanner from its official publisher and installed it for my Windows user account. I also explored the standalone executable option. A standalone application can be useful for temporary troubleshooting and portable IT toolkits because it does not require a conventional installation. It may still require a compatible runtime and appropriate permissions. The installer, not the standalone executable, was used in this lab.
 
-Benefits include:
+## 1. Investigating the initial discovery result
 
-- Reduced permanent changes to the operating system.
-- Convenience in temporary virtual machine environments.
-- Portability between compatible systems.
+The first discovery run returned only one responding host. I expected several devices on my home network, so I examined network adapter information from Windows and Kali WSL rather than treating one response as a complete device inventory.
 
-Standalone does not necessarily mean dependency-free; the application may still require a supported runtime and appropriate permissions. Software should be obtained from the official publisher or another approved source.
+| Adapter | Network role | Subnet mask |
+| --- | --- | --- |
+| Windows Ethernet 3 | VirtualBox host-only | /24 |
+| Windows Wi-Fi 2 | Physical Wi-Fi | /24 |
+| Windows vEthernet (WSL) | Separate WSL virtual network | /20 |
 
-## Real-World IT and Cybersecurity Applications
+The initial discovery occurred on the VirtualBox network, not the physical Wi-Fi network. This demonstrated the importance of differentiating the network interface and scope from the physical computer itself.
 
-Network administrators use host discovery information to maintain asset inventories, verify expected devices, investigate connectivity issues, and recognize unfamiliar devices that may require further review. Discovery results should be compared with authorized inventory records and are not proof that a device is malicious.
+## 2. Physical network discovery
 
-## Hands-On Lab — December 17, 2026
+After identifying my physical Wi-Fi network, I observed three responding hosts across the subnet without supplying a list of individual devices. The results included my Windows computer and two devices with TP-Link vendor information; one was the default gateway, while the exact role of the other was not independently confirmed.
 
-### Software setup
+![Physical Wi-Fi discovery — three responses, identifiers redacted](01-physical-network-discovery.webp)
 
-I downloaded Angry IP Scanner 3.12.2 from the official website and used the Windows installer on Windows 11 Pro. I selected installation for my current user account. Although I explored the standalone executable option, I used the installer for this lab.
+A responsive host count is not the same as a complete count of connected devices. Sleeping systems, guest isolation, firewall behavior and network boundaries can affect visibility.
 
-### Initial discovery result
+## 3. Virtual network design
 
-My first completed discovery run showed one responsive host on a private /24 subnet. The host matched my Windows computer's virtual network adapter. I expected to see several devices connected to my home network, so I investigated the discrepancy rather than assuming that only one device was connected.
+To compare virtual and physical environments, I retained the existing NAT or NAT Network adapter and added a separate host-only adapter where appropriate. The host-only network provides a private communication path between the physical host and connected guests; the existing NAT path remains separate. This is not a guarantee of internet connectivity or absolute isolation, and I did not test forwarding behavior.
 
-### Network adapter identification and troubleshooting
+![Host-only adapter configuration](02-host-only-adapter.webp)
 
-I compared the Windows network configuration output with the interface information from my Kali Linux WSL environment. I identified three distinct networks on the same physical computer.
+The Kali Linux VM showed two active Ethernet interfaces with assigned addresses: one for its existing NAT Network and one for the host-only lab.
 
-| Observed adapter | Network role | Subnet | Default gateway |
-| --- | --- | --- | --- |
-| Ethernet 3 | VirtualBox host-only network (inferred from configuration) | /24 — 255.255.255.0 | Not listed |
-| Wi-Fi 2 | Physical home Wi-Fi | /24 — 255.255.255.0 | Present |
-| vEthernet (WSL) | WSL virtual network | /20 — 255.255.240.0 | Not listed |
+![Kali Linux network interface validation](03-kali-network-validation.webp)
 
-Disconnected Ethernet, wireless virtual, and Bluetooth adapters were also present.
+## 4. Root cause analysis — Ubuntu
 
-The results explained the mismatch: the original discovery result concerned a VirtualBox subnet, not the physical Wi-Fi network or the separate WSL environment. Kali's interface configuration showed an active interface on a different private subnet.
+Ubuntu was powered on but was initially visible only on its NAT interface. Its network output showed no second host-only interface.
 
-### Findings and validation status
+![Ubuntu before the additional adapter was configured](04-ubuntu-before.webp)
 
-| Observation | Result |
+After correcting the configuration, the Ubuntu guest showed a second active Ethernet interface and a dynamically assigned host-only address. The original NAT address was unchanged. A later discovery result included Ubuntu.
+
+![Ubuntu after correction — two active interfaces](05-ubuntu-after.webp)
+
+This demonstrates the difference between system availability and network visibility and the value of before-and-after evidence.
+
+## 5. Multi-platform lab and validation
+
+I ran Kali Linux, Ubuntu, Windows 10 and Android 9 in VirtualBox for the multi-platform comparison.
+
+![Four virtual machines running](06-multi-platform-lab.webp)
+
+Windows 10 was initially in a saved state, restricting virtual hardware changes. I resumed the guest and shut it down before configuring its additional adapter. Its subsequent network configuration showed two interfaces, a NAT gateway and a separate host-only address.
+
+![Windows 10 guest network validation](07-windows-network-validation.webp)
+
+Android 9 displayed a connected VirtWifi interface. Its specific host-only IP was not independently verified; the suspected host remains provisional.
+
+![Android virtual network status](09-android-network-status.webp)
+
+## 6. Final virtual network discovery
+
+The final observation showed six responding addresses in the virtual lab, compared with one in the initial observation.
+
+![Final result — six responsive hosts, private identifiers redacted](08-final-virtual-network-discovery.webp)
+
+| Observation | Responding addresses |
+| --- | ---: |
+| Initial virtual network discovery | 1 |
+| Physical Wi-Fi discovery | 3 |
+| Virtual network after Kali configuration | 3 |
+| Virtual network after Ubuntu configuration | 4 |
+| Final virtual network observation | 6 |
+
+The physical and virtual observations represent different networks, not a combined unique-device count.
+
+| Lab asset | Identification status |
 | --- | --- |
-| Responsive hosts on the initial virtual subnet | 1 |
-| Expected home network devices | At least 4, based on my observation; not yet independently verified |
-| Physical Wi-Fi device inventory | Pending router inventory comparison |
-| WSL network configuration | Separate virtual subnet confirmed |
+| Physical Windows host | Confirmed |
+| Kali Linux guest | Confirmed |
+| Ubuntu guest | Confirmed |
+| Windows 10 guest | Confirmed |
+| Android 9 guest | Likely match; IP association unverified |
+| Additional virtual component | Unverified; possibly virtual DHCP infrastructure |
 
-**Lesson learned:** Multiple network adapters can exist on one computer. Host discovery results must be interpreted in the context of the selected network, and a responsive-host count is not the same as a complete device inventory.
+## Real-world professional applications
 
-**Privacy note:** The exact private IP addresses, gateway address, IPv6 identifiers, and device names have been omitted from this public documentation. Screenshots will be included only after privacy review.
+- **SOC analyst:** Compare observed assets with an approved inventory; investigate unexpected devices and gaps without assuming unfamiliar hosts are malicious.
+- **Network administrator:** Support inventory accuracy, network segmentation and configuration validation.
+- **IT support:** Troubleshoot missing interfaces, incorrect network selection and connectivity issues systematically.
+- **System administrator:** Verify expected systems and document changes with before-and-after evidence.
 
-**Status:** In progress. The initial discovery and network adapter comparison are documented; home network inventory validation remains pending.
+## Key lessons and limitations
 
-A discovery result is a point-in-time observation. Devices may be offline, filter discovery traffic, or otherwise not respond, so the number of responsive hosts is not necessarily the total number of devices present.
+- Multiple interfaces on one computer can represent distinct physical and virtual networks.
+- A /24 IPv4 subnet has 256 addresses, of which 254 are ordinarily usable host addresses.
+- A running virtual machine is not necessarily reachable on the selected network.
+- Vendor information and a responding address alone do not establish operating system identity or device ownership.
+- Discovery produces a point-in-time observation, not proof of complete network inventory or a vulnerability.
+- Keep legacy guests isolated from unnecessary internet access and retain security protections.
 
-For public documentation, screenshots and results will be reviewed to remove private device identifiers, internal network details, and other sensitive information.
+## Privacy and responsible use
 
-## Skills and Learning Goals
+This project documents my own authorized lab. The public screenshots have been cropped and redacted to remove full private IP addresses, personal hostnames, user identifiers, MAC addresses and sensitive service details. Virtual host suffixes and non-identifying interface information are retained for evidence correlation. Minor typing mistakes and redundant screenshots are excluded. No third-party network testing is demonstrated.
 
-- Network fundamentals
-- Network asset inventory
-- Host identification
-- IT troubleshooting
-- Security documentation
-- Responsible use of network administration utilities
-
-## Scope
-
-This project is intended for educational use on networks that I own or have explicit authorization to assess.
-
+**Status:** Lab completed. Android and the additional virtual component remain explicitly unverified rather than being presented as confirmed devices.
